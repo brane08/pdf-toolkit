@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=PDF Tools
-Comment=PDF utilities (merge and more)
-Exec=/bin/sh /home/bhushan/incubator/source/pdf-tools/pdf-tools.sh
-Icon=application-pdf
-Terminal=false
-Categories=Office;Utility;
