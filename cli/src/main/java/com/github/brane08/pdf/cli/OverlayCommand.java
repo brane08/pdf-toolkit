@@ -36,6 +36,8 @@ class OverlayCommand implements Callable<Integer> {
 
     @Mixin Output out;
 
+    @Mixin InputPassword pw;
+
     @Override
     public Integer call() throws Exception {
         PdfOverlay.Options o = new PdfOverlay.Options();
@@ -44,8 +46,11 @@ class OverlayCommand implements Callable<Integer> {
         o.onTop = onTop;
         o.pages = pages;
         o.cycle = cycle;
-        PdfOverlay.overlay(input, out.checked(), o);
+        Path target = out.checked();
+        o.password = pw.resolve(input, overlay, first);
+        PdfOverlay.overlay(input, target, o);
         out.done();
+        pw.note();
         return 0;
     }
 }

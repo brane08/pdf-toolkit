@@ -1,6 +1,5 @@
 package com.github.brane08.pdf.core;
 
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentInformation;
@@ -33,7 +32,7 @@ public final class PdfMeta {
     public record Meta(Map<String, String> info, boolean hasXmp) {}
 
     public static Meta read(Path input, String password) throws IOException {
-        try (PDDocument doc = Loader.loadPDF(input.toFile(), password == null ? "" : password)) {
+        try (PDDocument doc = PdfFiles.open(input, password)) {
             PDDocumentInformation di = doc.getDocumentInformation();
             Map<String, String> out = new LinkedHashMap<>();
             for (String k : STANDARD_KEYS) {
@@ -62,7 +61,13 @@ public final class PdfMeta {
      */
     public static boolean update(Path input, Path output, Map<String, String> set,
                                  boolean stripAll, boolean stripXmp) throws IOException {
-        try (PDDocument doc = Loader.loadPDF(input.toFile())) {
+        return update(input, output, set, stripAll, stripXmp, "");
+    }
+
+    /** As above, with the owner password for encrypted input. */
+    public static boolean update(Path input, Path output, Map<String, String> set,
+                                 boolean stripAll, boolean stripXmp, String password) throws IOException {
+        try (PDDocument doc = PdfFiles.openForChange(input, password)) {
             if (stripAll) {
                 doc.setDocumentInformation(new PDDocumentInformation());
                 for (PDPage p : doc.getPages()) p.getCOSObject().removeItem(COSName.METADATA);

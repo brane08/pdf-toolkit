@@ -80,7 +80,7 @@ public final class StampTab extends ToolTab {
             }
             @Override public PdfStamp.BaseFont fromString(String s) { return PdfStamp.BaseFont.parse(s); }
         });
-        fontFile = ui.fileField("Select font", Ui.FONTS, "Optional .ttf/.otf, needed for non-Latin text");
+        fontFile = ui.fileField("Select font", Ui.FONTS, "Optional TrueType font, needed for non-Latin text");
         font.disableProperty().bind(fontFile.textProperty().isNotEmpty());
         HBox.setHgrow(fontFile, javafx.scene.layout.Priority.ALWAYS);
 

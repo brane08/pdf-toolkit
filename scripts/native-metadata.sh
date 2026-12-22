@@ -14,32 +14,14 @@ mkdir -p "$CFG"
 run() { "$JAVA" -Djava.awt.headless=true -agentlib:native-image-agent=config-merge-dir="$CFG" -jar "$JAR" "$@"; }
 
 # Sample input: generate PDFs via the CLI's own dependencies.
-cat > "$WORK/Gen.java" <<'J'
-import org.apache.pdfbox.pdmodel.*;
-import org.apache.pdfbox.pdmodel.font.*;
-public class Gen {
-    public static void main(String[] a) throws Exception {
-        for (String n : a) try (var d = new PDDocument()) {
-            for (int i = 0; i < 3; i++) {
-                var p = new PDPage(); d.addPage(p);
-                try (var cs = new PDPageContentStream(d, p)) {
-                    cs.beginText(); cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 24);
-                    cs.newLineAtOffset(72, 700); cs.showText(n + " " + (i + 1)); cs.endText();
-                }
-            }
-            d.getDocumentInformation().setTitle(n);
-            d.save(new java.io.File(n));
-        }
-    }
-}
-J
 cd "$WORK"
-"$JAVA" -cp "$JAR" Gen.java a.pdf b.pdf
+"$JAVA" -cp "$JAR" "$ROOT/scripts/SampleDocs.java" a.pdf b.pdf
 
 # Exercise every subcommand, plus error paths. Add new commands here.
 run --help >/dev/null
-for c in merge split pages rotate reverse interleave stamp overlay meta encrypt decrypt info; do run "$c" --help >/dev/null; done
+for c in merge split pages rotate reverse interleave stamp overlay meta encrypt decrypt info text img2pdf; do run "$c" --help >/dev/null; done
 run generate-completion >/dev/null
+"$JAVA" -cp "$JAR" "$ROOT/scripts/SampleImages.java" p.jpg p.png p.tiff p.bmp p.gif bw.tiff bw.png
 run merge a.pdf b.pdf -o m.pdf >/dev/null
 run merge -f -b a.pdf b.pdf -o m.pdf >/dev/null
 run info m.pdf >/dev/null
@@ -70,4 +52,17 @@ run info enc.pdf 2>/dev/null || true
 run decrypt enc.pdf -P user -o x.pdf 2>/dev/null || true
 run pages m.pdf 99 -o x.pdf 2>/dev/null || true
 run stamp m.pdf -t '☺' -o x.pdf 2>/dev/null || true
+run encrypt m.pdf -O owner --no-modify -o locked.pdf >/dev/null
+run reverse locked.pdf -o x.pdf 2>/dev/null || true
+run reverse locked.pdf -P owner -o rev2.pdf >/dev/null 2>&1
+run merge -b locked.pdf a.pdf -P owner -o m2.pdf >/dev/null 2>&1
+run meta locked.pdf -P owner --title T -o meta3.pdf >/dev/null 2>&1
+run split m.pdf --at 1-2,3- -d at >/dev/null
+run split m.pdf --by-bookmark -f -d by >/dev/null 2>&1 || true
+run merge -f -b a.pdf b.pdf -o m.pdf >/dev/null
+run split m.pdf --by-bookmark -d by2 >/dev/null
+run text m.pdf -p 2,1 >/dev/null
+run text m.pdf -o t.txt
+run img2pdf p.jpg p.png p.tiff p.bmp p.gif bw.tiff bw.png -o img.pdf >/dev/null
+run img2pdf p.jpg --page-size a4 --margin 20 --dpi 150 -o img2.pdf >/dev/null
 echo "metadata updated in $CFG"

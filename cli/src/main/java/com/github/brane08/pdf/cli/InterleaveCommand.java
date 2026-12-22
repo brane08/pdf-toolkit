@@ -24,10 +24,14 @@ class InterleaveCommand implements Callable<Integer> {
 
     @Mixin Output out;
 
+    @Mixin InputPassword pw;
+
     @Override
     public Integer call() throws Exception {
-        PdfOps.interleave(fronts, backs, !noReverse, out.checked());
+        Path target = out.checked();
+        PdfOps.interleave(fronts, backs, !noReverse, target, pw.resolve(fronts, backs));
         out.done();
+        pw.note();
         return 0;
     }
 }

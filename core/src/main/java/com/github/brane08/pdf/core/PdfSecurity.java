@@ -1,9 +1,7 @@
 package com.github.brane08.pdf.core;
 
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
-import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 
 import java.io.IOException;
@@ -31,7 +29,7 @@ public final class PdfSecurity {
         if (ownerPassword == null || ownerPassword.isEmpty()) {
             throw new IllegalArgumentException("Owner password is required");
         }
-        try (PDDocument doc = load(input, "")) {
+        try (PDDocument doc = PdfFiles.open(input, "")) {
             if (doc.isEncrypted()) throw new IllegalArgumentException(input + " is already encrypted; decrypt it first");
             AccessPermission ap = new AccessPermission();
             ap.setCanPrint(permissions.print());
@@ -55,21 +53,13 @@ public final class PdfSecurity {
      * file with restrictions is refused.
      */
     public static void decrypt(Path input, Path output, String ownerPassword) throws IOException {
-        try (PDDocument doc = load(input, ownerPassword == null ? "" : ownerPassword)) {
+        try (PDDocument doc = PdfFiles.open(input, ownerPassword)) {
             if (!doc.isEncrypted()) throw new IllegalArgumentException(input + " is not encrypted");
             if (!doc.getCurrentAccessPermission().isOwnerPermission()) {
                 throw new IllegalArgumentException("Owner password required to remove encryption");
             }
             doc.setAllSecurityToBeRemoved(true);
             PdfOps.save(doc, output);
-        }
-    }
-
-    private static PDDocument load(Path input, String password) throws IOException {
-        try {
-            return Loader.loadPDF(input.toFile(), password);
-        } catch (InvalidPasswordException e) {
-            throw new IllegalArgumentException("Wrong or missing password for " + input, e);
         }
     }
 }

@@ -27,11 +27,16 @@ class PagesCommand implements Callable<Integer> {
 
     @Mixin Output out;
 
+    @Mixin InputPassword pw;
+
     @Override
     public Integer call() throws Exception {
-        if (delete) PdfOps.deletePages(input, ranges, out.checked());
-        else PdfOps.selectPages(input, ranges, out.checked());
+        Path target = out.checked();
+        String password = pw.resolve(input);
+        if (delete) PdfOps.deletePages(input, ranges, target, password);
+        else PdfOps.selectPages(input, ranges, target, password);
         out.done();
+        pw.note();
         return 0;
     }
 }

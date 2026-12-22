@@ -15,10 +15,12 @@ import java.awt.image.BufferedImage;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -29,6 +31,7 @@ final class Thumbnails implements Closeable {
 
     /** Longest side of a rendered thumbnail, in pixels; the view scales down from this. */
     static final int MAX_PX = 300;
+    private static final int CACHE_SIZE = 200;
 
     private final PDDocument doc;
     private final PDFRenderer renderer;
@@ -37,7 +40,13 @@ final class Thumbnails implements Closeable {
         t.setDaemon(true);
         return t;
     });
-    private final Map<Integer, Image> cache = new ConcurrentHashMap<>();
+    /** Most recently used thumbnails; a long document must not keep every page in memory. */
+    private final Map<Integer, Image> cache = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Integer, Image> eldest) {
+            return size() > CACHE_SIZE;
+        }
+    });
     private final double[] aspects;
     private volatile boolean closed;
 
@@ -64,17 +73,26 @@ final class Thumbnails implements Closeable {
         return sideways ? box.getHeight() / box.getWidth() : box.getWidth() / box.getHeight();
     }
 
-    /** Calls {@code done} on the FX thread with the thumbnail of source page {@code page}. */
-    void request(int page, Consumer<Image> done) {
+    /**
+     * Calls {@code done} on the FX thread with the thumbnail of source page {@code page}.
+     * {@code wanted} is checked when the page's turn comes, so pages scrolled past are skipped.
+     */
+    void request(int page, BooleanSupplier wanted, Consumer<Image> done) {
         Image cached = cache.get(page);
         if (cached != null) {
             done.accept(cached);
             return;
         }
         worker.submit(() -> {
-            if (closed) return;
-            Image img = cache.computeIfAbsent(page, this::render);
-            if (img != null) Platform.runLater(() -> { if (!closed) done.accept(img); });
+            if (closed || !wanted.getAsBoolean()) return;
+            Image img = cache.get(page);
+            if (img == null) {
+                img = render(page);
+                if (img == null) return;
+                cache.put(page, img);
+            }
+            Image result = img;
+            Platform.runLater(() -> { if (!closed && wanted.getAsBoolean()) done.accept(result); });
         });
     }
 

@@ -21,10 +21,14 @@ class MergeCommand implements Callable<Integer> {
 
     @Mixin Output out;
 
+    @Mixin InputPassword pw;
+
     @Override
     public Integer call() throws Exception {
-        PdfOps.merge(inputs, out.checked(), bookmarks);
+        Path target = out.checked();
+        PdfOps.merge(inputs, target, bookmarks, pw.resolve(inputs.toArray(Path[]::new)));
         out.done();
+        pw.note();
         return 0;
     }
 }

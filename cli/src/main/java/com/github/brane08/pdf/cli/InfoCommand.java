@@ -1,5 +1,6 @@
 package com.github.brane08.pdf.cli;
 
+import com.github.brane08.pdf.core.PdfFiles;
 import com.github.brane08.pdf.core.PdfOps;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
@@ -32,8 +33,8 @@ class InfoCommand implements Callable<Integer> {
                 System.err.println("error: no such file: " + p);
                 rc = 1;
                 continue;
-            } catch (IOException e) {
-                System.err.println("error: " + p + ": " + e.getMessage());
+            } catch (IOException | PdfFiles.PasswordException e) {
+                System.err.println("error: " + e.getMessage()); // names the file
                 rc = 1;
                 continue;
             }

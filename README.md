@@ -18,6 +18,7 @@ PDF utilities built on Apache PDFBox.
 ```bash
 make build          # all modules, runs tests
 make native         # cli/target/pdft + AWT .so files
+make native-test    # build it, then smoke-test every command
 make man            # cli/target/man/*.1 (via Asciidoctor, downloaded by Maven)
 make install        # CLI -> ~/.local/lib/pdft, symlink ~/.local/bin/pdft,
                     #   bash completion, man pages
@@ -31,6 +32,10 @@ Override the location with `PREFIX=/opt/pdf-toolkit`.
 ```bash
 pdft merge a.pdf b.pdf c.pdf -o out.pdf        # -b: a bookmark per file, its own nested under it
 pdft split -n 2 -d parts/ big.pdf              # parts/big-1.pdf, ... (-f to overwrite)
+pdft split big.pdf --at 1-3,4-9,10-            # one file per range
+pdft split book.pdf --by-bookmark -d chapters  # chapters/book-1-Intro.pdf, ...
+pdft text in.pdf -p 2-4                        # UTF-8 to stdout; -o FILE to save
+pdft img2pdf *.jpg --page-size a4 -o scans.pdf # also PNG, TIFF, BMP, GIF
 pdft pages in.pdf 1-3,7,z -o out.pdf           # keep pages, in the order given
 pdft pages in.pdf even --delete -o out.pdf     # drop pages
 pdft rotate in.pdf -a 90 -p 1,3 -o out.pdf     # -a -90 = counter-clockwise; no -p = all
@@ -57,12 +62,21 @@ pdft info -P - *.pdf
   (`pass show pdf | pdft decrypt in.pdf -P - -o out.pdf`). Literal values work too but end up
   in shell history. Encryption is AES-256. Decrypting needs the owner password (or the user
   password if the file restricts nothing).
-- `pages`, `reverse` and `interleave` keep bookmarks, links, form fields and named
+- Encrypted input: reading commands (`info`, `meta` show) take any password that opens the
+  file. Commands that write a changed copy need owner access (`-P`, one password for all
+  inputs) if the file restricts anything, and the output is **not** encrypted; they say so.
+  The GUI asks you to remove the protection in the Security tab first.
+- `merge` and `interleave` keep each file's named destinations; names used by more than one
+  input are renamed (`section.1~2`) so links stay inside their own file.
+- `split`, `pages`, `reverse` and `interleave` keep bookmarks, links, form fields and named
   destinations. Anything pointing at a removed page is dropped (a bookmark with children
   stays, without a target). Removing pages also drops the tag tree of tagged PDFs and page
   labels.
 - `stamp` places text relative to the page as displayed (rotated pages included). Built-in
-  fonts cover Latin-1 only; use `--font-file some.ttf` for anything else.
+  fonts cover Latin-1 only; use `--font-file some.ttf` for anything else (CFF-based `.otf`
+  fonts can't be embedded).
+- `img2pdf` embeds JPEGs as they are (no recompression) and follows their EXIF orientation.
+  `text` extracts what is in the file; there is no OCR for scans.
 - `meta` edits the Info dictionary. If the file also has an XMP packet (which many viewers
   prefer), it says so; `--strip-xmp` removes it.
 - Exit codes: 0 ok, 1 operation failed, 2 bad arguments.
@@ -86,14 +100,20 @@ Man pages: `man pdft`, `man pdft-stamp`, ... (make sure `~/.local/share/man` is 
     exercise it in `scripts/native-metadata.sh`, run `make native-metadata`, and commit
     the updated JSON.
   - `pdf-toolkit-cli-resources/` is hand-written: it bundles all of PDFBox's font
-    metrics, glyph lists and ICC profiles, which are loaded per font and so can't be
+    metrics, glyph lists, CMaps and ICC profiles, which are loaded per font and so can't be
     traced reliably.
 - The binary is built for the host OS/arch only; build it on each platform you need.
+
+## Tests
+
+`mvn package` runs them all. The GUI end-to-end test needs a display (`xvfb-run -a mvn package`
+on a headless machine) and is skipped without one. CI (`.github/workflows/build.yml`) does the
+JVM build on pushes and pull requests; start it by hand to also build and test the native binary.
 
 ## GUI
 
 Tabs for Merge, Organize, Split, Pages (keep/delete/reverse), Rotate, Interleave, Stamp,
-Overlay, Metadata and Security (encrypt/decrypt); all call the same `core` operations as the CLI.
+Overlay, Metadata, Images (to PDF) and Security (encrypt/decrypt); all call the same `core` operations as the CLI.
 
 **Organize** is a thumbnail page editor: open a PDF (button or drop the file on the grid),
 then select, drag to reorder, rotate, duplicate or delete pages. Edits stay in memory with
@@ -112,5 +132,5 @@ links and named destinations pointing at the right pages.
 
 ```bash
 ./pdf-tools.sh                  # from a checkout, after make build
-UI_SCALE=1.5 ./pdf-tools.sh     # HiDPI scale for GTK
+UI_SCALE=2 ./pdf-tools.sh       # HiDPI scale for GTK (default: the system's)
 ```

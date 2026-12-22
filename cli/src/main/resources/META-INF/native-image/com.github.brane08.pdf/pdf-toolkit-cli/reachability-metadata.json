@@ -56,6 +56,32 @@
       ]
     },
     {
+      "type": "com.github.brane08.pdf.cli.ImagesCommand",
+      "fields": [
+        {
+          "name": "dpi"
+        },
+        {
+          "name": "images"
+        },
+        {
+          "name": "margin"
+        },
+        {
+          "name": "out"
+        },
+        {
+          "name": "pageSize"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "com.github.brane08.pdf.cli.InfoCommand",
       "fields": [
         {
@@ -63,6 +89,20 @@
         },
         {
           "name": "password"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.github.brane08.pdf.cli.InputPassword",
+      "fields": [
+        {
+          "name": "value"
         }
       ],
       "methods": [
@@ -86,6 +126,9 @@
         },
         {
           "name": "out"
+        },
+        {
+          "name": "pw"
         }
       ],
       "methods": [
@@ -109,6 +152,9 @@
         },
         {
           "name": "out"
+        },
+        {
+          "name": "pw"
         }
       ],
       "methods": [
@@ -211,6 +257,9 @@
         },
         {
           "name": "pages"
+        },
+        {
+          "name": "pw"
         }
       ],
       "methods": [
@@ -233,6 +282,9 @@
           "name": "out"
         },
         {
+          "name": "pw"
+        },
+        {
           "name": "ranges"
         }
       ],
@@ -251,6 +303,9 @@
         },
         {
           "name": "out"
+        },
+        {
+          "name": "pw"
         }
       ],
       "methods": [
@@ -273,6 +328,9 @@
           "name": "out"
         },
         {
+          "name": "pw"
+        },
+        {
           "name": "ranges"
         }
       ],
@@ -290,7 +348,36 @@
           "name": "dir"
         },
         {
+          "name": "force"
+        },
+        {
           "name": "input"
+        },
+        {
+          "name": "mode"
+        },
+        {
+          "name": "pages"
+        },
+        {
+          "name": "pw"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.github.brane08.pdf.cli.SplitCommand$Mode",
+      "fields": [
+        {
+          "name": "at"
+        },
+        {
+          "name": "byBookmark"
         },
         {
           "name": "pages"
@@ -343,6 +430,9 @@
           "name": "position"
         },
         {
+          "name": "pw"
+        },
+        {
           "name": "size"
         },
         {
@@ -369,11 +459,118 @@
       ]
     },
     {
+      "type": "com.github.brane08.pdf.cli.TextCommand",
+      "fields": [
+        {
+          "name": "force"
+        },
+        {
+          "name": "input"
+        },
+        {
+          "name": "output"
+        },
+        {
+          "name": "pages"
+        },
+        {
+          "name": "password"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.github.brane08.pdf.cli.Version",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "com.sun.crypto.provider.AESCipher$General",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.imageio.plugins.jpeg.JPEGImageReader",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "acceptPixels",
+          "parameterTypes": [
+            "int",
+            "boolean"
+          ]
+        },
+        {
+          "name": "passComplete",
+          "parameterTypes": []
+        },
+        {
+          "name": "passStarted",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "pushBack",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "readInputData",
+          "parameterTypes": [
+            "byte[]",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "setImageData",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "int",
+            "int",
+            "byte[]"
+          ]
+        },
+        {
+          "name": "skipInputBytes",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "skipPastImage",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "warningOccurred",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "warningWithMessage",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
         }
       ]
     },
@@ -464,6 +661,21 @@
         {
           "name": "getRGBdefault",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.awt.image.IndexColorModel",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "map_size"
+        },
+        {
+          "name": "rgb"
+        },
+        {
+          "name": "transparent_index"
         }
       ]
     },
@@ -661,6 +873,78 @@
       "type": "java.time.ZonedDateTime"
     },
     {
+      "type": "javax.imageio.plugins.jpeg.JPEGHuffmanTable",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "lengths"
+        },
+        {
+          "name": "values"
+        }
+      ]
+    },
+    {
+      "type": "javax.imageio.plugins.jpeg.JPEGQTable",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "qTable"
+        }
+      ]
+    },
+    {
+      "type": "javax.imageio.plugins.tiff.BaselineTIFFTagSet",
+      "methods": [
+        {
+          "name": "getInstance",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "javax.imageio.plugins.tiff.ExifParentTIFFTagSet",
+      "methods": [
+        {
+          "name": "getInstance",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "javax.imageio.plugins.tiff.FaxTIFFTagSet",
+      "methods": [
+        {
+          "name": "getInstance",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "javax.imageio.plugins.tiff.GeoTIFFTagSet",
+      "methods": [
+        {
+          "name": "getInstance",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "javax.imageio.spi.ImageReaderSpi"
+    },
+    {
+      "type": "javax.imageio.spi.ImageReaderWriterSpi",
+      "methods": [
+        {
+          "name": "getFormatNames",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "javax.imageio.spi.ImageWriterSpi"
+    },
+    {
       "type": "org.apache.commons.logging.LogFactory"
     },
     {
@@ -740,6 +1024,48 @@
       ]
     },
     {
+      "type": "sun.awt.image.ByteComponentRaster",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "data"
+        },
+        {
+          "name": "dataOffsets"
+        },
+        {
+          "name": "pixelStride"
+        },
+        {
+          "name": "scanlineStride"
+        },
+        {
+          "name": "type"
+        }
+      ]
+    },
+    {
+      "type": "sun.awt.image.BytePackedRaster",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "data"
+        },
+        {
+          "name": "dataBitOffset"
+        },
+        {
+          "name": "pixelBitStride"
+        },
+        {
+          "name": "scanlineStride"
+        },
+        {
+          "name": "type"
+        }
+      ]
+    },
+    {
       "type": "sun.awt.image.IntegerComponentRaster",
       "jniAccessible": true,
       "fields": [
@@ -757,6 +1083,20 @@
         },
         {
           "name": "type"
+        }
+      ]
+    },
+    {
+      "type": "sun.java2d.Disposer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "addRecord",
+          "parameterTypes": [
+            "java.lang.Object",
+            "long",
+            "long"
+          ]
         }
       ]
     },
@@ -853,6 +1193,24 @@
       "glob": "META-INF/services/java.time.zone.ZoneRulesProvider"
     },
     {
+      "glob": "META-INF/services/javax.imageio.spi.ImageInputStreamSpi"
+    },
+    {
+      "glob": "META-INF/services/javax.imageio.spi.ImageOutputStreamSpi"
+    },
+    {
+      "glob": "META-INF/services/javax.imageio.spi.ImageReaderSpi"
+    },
+    {
+      "glob": "META-INF/services/javax.imageio.spi.ImageTranscoderSpi"
+    },
+    {
+      "glob": "META-INF/services/javax.imageio.spi.ImageWriterSpi"
+    },
+    {
+      "glob": "META-INF/services/javax.xml.xpath.XPathFactory"
+    },
+    {
       "glob": "META-INF/services/org.apache.commons.logging.LogFactory"
     },
     {
@@ -871,10 +1229,16 @@
       "glob": "org/apache/pdfbox/resources/afm/Times-Bold.afm"
     },
     {
+      "glob": "org/apache/pdfbox/resources/glyphlist/additional.txt"
+    },
+    {
       "glob": "org/apache/pdfbox/resources/glyphlist/glyphlist.txt"
     },
     {
       "glob": "org/apache/pdfbox/resources/glyphlist/zapfdingbats.txt"
+    },
+    {
+      "glob": "org/apache/pdfbox/resources/text/BidiMirroring.txt"
     },
     {
       "glob": "org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf"
@@ -885,7 +1249,18 @@
     },
     {
       "module": "java.base",
+      "glob": "jdk/internal/icu/impl/data/icudt76b/ubidi.icu"
+    },
+    {
+      "module": "java.base",
       "glob": "sun/text/resources/LineBreakIteratorData"
+    },
+    {
+      "module": "java.desktop",
+      "glob": "sun/awt/resources/awt_en.properties"
+    },
+    {
+      "bundle": "sun.awt.resources.awt"
     }
   ]
 }
