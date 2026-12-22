@@ -1,5 +1,6 @@
 package com.github.brane08.pdf.ui;
 
+import com.github.brane08.pdf.core.PdfFiles;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
@@ -47,8 +48,12 @@ public final class Ui {
 
     // ---- file dialogs --------------------------------------------------------------------
 
-    public List<File> chooseOpenMany(String title) {
-        List<File> files = pdfChooser(title).showOpenMultipleDialog(stage);
+    public List<File> chooseOpenMany(String title, FileChooser.ExtensionFilter filter) {
+        FileChooser fc = new FileChooser();
+        fc.setTitle(title);
+        fc.getExtensionFilters().add(filter);
+        if (lastDir != null && lastDir.isDirectory()) fc.setInitialDirectory(lastDir);
+        List<File> files = fc.showOpenMultipleDialog(stage);
         if (files != null && !files.isEmpty()) lastDir = files.get(0).getParentFile();
         return files == null ? List.of() : files;
     }
@@ -128,10 +133,17 @@ public final class Ui {
                     if (onSuccess != null) onSuccess.run();
                 } else {
                     status.setText("Failed");
-                    error(err.getMessage() != null ? err.getMessage() : err.toString());
+                    error(describe(err));
                 }
             });
         });
+    }
+
+    /** Text for an error dialog. */
+    public static String describe(Throwable t) {
+        String message = t.getMessage() != null ? t.getMessage() : t.toString();
+        if (t instanceof PdfFiles.PasswordException) message += "\n\nRemove the protection in the Security tab first.";
+        return message;
     }
 
     public void error(String message) {

@@ -24,10 +24,14 @@ class RotateCommand implements Callable<Integer> {
 
     @Mixin Output out;
 
+    @Mixin InputPassword pw;
+
     @Override
     public Integer call() throws Exception {
-        PdfOps.rotate(input, angle, ranges, out.checked());
+        Path target = out.checked();
+        PdfOps.rotate(input, angle, ranges, target, pw.resolve(input));
         out.done();
+        pw.note();
         return 0;
     }
 }

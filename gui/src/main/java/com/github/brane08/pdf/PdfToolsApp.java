@@ -1,5 +1,6 @@
 package com.github.brane08.pdf;
 
+import com.github.brane08.pdf.ui.ImagesTab;
 import com.github.brane08.pdf.ui.InterleaveTab;
 import com.github.brane08.pdf.ui.MergeTab;
 import com.github.brane08.pdf.ui.MetaTab;
@@ -33,7 +34,7 @@ public class PdfToolsApp extends Application {
         TabPane tabs = new TabPane(
                 new MergeTab(ui), organize, new SplitTab(ui), new PagesTab(ui),
                 new RotateTab(ui), new InterleaveTab(ui), new StampTab(ui), new OverlayTab(ui),
-                new MetaTab(ui), new SecurityTab(ui));
+                new MetaTab(ui), new ImagesTab(ui), new SecurityTab(ui));
 
         BorderPane root = new BorderPane();
         root.setCenter(tabs);
@@ -42,6 +43,9 @@ public class PdfToolsApp extends Application {
 
         stage.setTitle("PDF Tools");
         stage.setScene(new Scene(root, 960, 640));
+        stage.setOnCloseRequest(e -> {
+            if (!organize.confirmDiscard()) e.consume();
+        });
         stage.show();
     }
 

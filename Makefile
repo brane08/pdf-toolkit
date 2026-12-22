@@ -1,5 +1,6 @@
 # Local build/install. No CI involved.
 #   make native        -> cli/target/pdft (+ AWT .so files it loads at runtime)
+#   make native-test   -> smoke test of the native binary
 #   make man           -> cli/target/man/*.1
 #   make install       -> CLI to $(PREFIX)/lib/pdft, symlink in $(PREFIX)/bin,
 #                         bash completion and man pages
@@ -10,7 +11,7 @@ PREFIX ?= $(HOME)/.local
 MVN    ?= mvn -B
 CLI_DIR = cli/target
 
-.PHONY: all build test native man install uninstall install-gui uninstall-gui native-metadata clean
+.PHONY: all build test native native-test man install uninstall install-gui uninstall-gui native-metadata clean
 
 all: build
 
@@ -22,6 +23,9 @@ test:
 
 native:
 	$(MVN) -Pnative -pl cli -am package
+
+native-test: native
+	./scripts/native-test.sh $(CLI_DIR)/pdft
 
 man:
 	$(MVN) -Pman -pl cli -am package -DskipTests
@@ -48,7 +52,7 @@ uninstall:
 install-gui:
 	$(MVN) -pl gui -am package -DskipTests
 	install -d $(PREFIX)/share/pdf-tools $(PREFIX)/share/applications
-	install -m 644 gui/target/pdf-tools-1.0.0.jar $(PREFIX)/share/pdf-tools/pdf-tools.jar
+	install -m 644 gui/target/pdf-tools.jar $(PREFIX)/share/pdf-tools/pdf-tools.jar
 	install -m 755 pdf-tools.sh $(PREFIX)/share/pdf-tools/pdf-tools.sh
 	sed 's#@PREFIX@#$(PREFIX)#g' pdf-tools.desktop.in > $(PREFIX)/share/applications/pdf-tools.desktop
 

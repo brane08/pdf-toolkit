@@ -1,5 +1,6 @@
 package com.github.brane08.pdf.cli;
 
+import com.github.brane08.pdf.core.PdfFiles;
 import com.github.brane08.pdf.core.PdfMeta;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
@@ -48,7 +49,7 @@ class MetaCommand implements Callable<Integer> {
     @Option(names = {"-f", "--force"}, description = "Overwrite the output if it exists (may be the input file).")
     boolean force;
 
-    @Option(names = {"-P", "--password"}, paramLabel = "PW", description = "Password, when only showing. '-' to prompt.")
+    @Option(names = {"-P", "--password"}, paramLabel = "PW", description = "Password for encrypted input (owner password to edit). '-' to prompt.")
     String password = "";
 
     @Override
@@ -69,7 +70,10 @@ class MetaCommand implements Callable<Integer> {
         }
         if (output == null) throw new ParameterException(spec.commandLine(), "Editing needs -o FILE");
         if (Files.exists(output) && !force) throw new FileAlreadyExistsException(output + " (use --force to overwrite)");
-        boolean xmpLeft = PdfMeta.update(input, output, set, strip, stripXmp);
+        String pw = Passwords.resolve(password, "Owner password", false);
+        boolean encrypted = PdfFiles.isEncrypted(input, pw);
+        boolean xmpLeft = PdfMeta.update(input, output, set, strip, stripXmp, pw);
+        if (encrypted) System.err.println("note: the output is not encrypted; 'pdft encrypt' protects it again");
         System.out.println("Wrote " + output);
         if (xmpLeft && !set.isEmpty()) {
             System.err.println("note: the file also has XMP metadata, which some viewers show instead; "

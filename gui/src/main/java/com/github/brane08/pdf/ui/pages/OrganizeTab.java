@@ -1,8 +1,10 @@
 package com.github.brane08.pdf.ui.pages;
 
+import com.github.brane08.pdf.core.PdfFiles;
 import com.github.brane08.pdf.core.PdfOps;
 import com.github.brane08.pdf.ui.Ui;
 import javafx.geometry.Bounds;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
@@ -10,7 +12,6 @@ import javafx.scene.SnapshotParameters;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Separator;
 import javafx.scene.control.Slider;
 import javafx.scene.control.Tab;
 import javafx.scene.control.Tooltip;
@@ -61,6 +62,7 @@ public final class OrganizeTab extends Tab {
     private Thumbnails thumbs;
     private File file;
     private int insertAt = -1;
+    private boolean thumbnailsScheduled;
 
     public OrganizeTab(Ui ui) {
         super("Organize");
@@ -94,10 +96,9 @@ public final class OrganizeTab extends Tab {
         zoom.valueProperty().addListener((o, a, b) -> refresh());
         tip(zoom, "Thumbnail size");
 
-        HBox toolbar = new HBox(8, open, new Separator(javafx.geometry.Orientation.VERTICAL),
-                left, right, dup, delete, new Separator(javafx.geometry.Orientation.VERTICAL),
-                undo, redo, all, Ui.spacer(), new Label("Size"), zoom);
-        toolbar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        // wraps onto more rows in a narrow window; a single HBox would squeeze the labels to "…"
+        FlowPane toolbar = new FlowPane(20, 8, group(open), group(left, right), group(dup, delete),
+                group(undo, redo, all), group(new Label("Size"), zoom));
 
         grid.setPadding(new Insets(12));
         grid.setStyle("-fx-background-color: #ececec;");
@@ -123,8 +124,18 @@ public final class OrganizeTab extends Tab {
         root.setPadding(new Insets(12));
         setContent(root);
 
+        scroll.vvalueProperty().addListener((o, a, b) -> scheduleThumbnails());
+        scroll.viewportBoundsProperty().addListener((o, a, b) -> scheduleThumbnails());
+        grid.heightProperty().addListener((o, a, b) -> scheduleThumbnails());
         model.setOnChange(this::refresh);
         refresh();
+    }
+
+    /** Controls that stay together on one toolbar row. */
+    private static HBox group(Node... controls) {
+        HBox box = new HBox(8, controls);
+        box.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        return box;
     }
 
     private static void tip(javafx.scene.control.Control c, String text) {
@@ -139,7 +150,8 @@ public final class OrganizeTab extends Tab {
         if (f != null) open(f);
     }
 
-    private boolean confirmDiscard() {
+    /** Asks before unsaved changes are thrown away; true if it is fine to go ahead. */
+    public boolean confirmDiscard() {
         return !model.isModified() || ui.confirm("Discard unsaved page changes to " + file.getName() + "?");
     }
 
@@ -147,9 +159,10 @@ public final class OrganizeTab extends Tab {
     public void open(File f) {
         Thumbnails next;
         try {
+            PdfFiles.checkEditable(f.toPath(), ""); // fail now rather than on Save
             next = new Thumbnails(f);
-        } catch (IOException e) {
-            ui.error("Can't open " + f.getName() + ": " + e.getMessage());
+        } catch (IOException | PdfFiles.PasswordException e) {
+            ui.error("Can't open " + f.getName() + ": " + Ui.describe(e));
             return;
         }
         closeDocument();
@@ -170,7 +183,11 @@ public final class OrganizeTab extends Tab {
             return;
         }
         File out = ui.chooseSave("Save organized PDF", Ui.suggestName(file, "organized"));
-        if (out == null) return;
+        if (out != null) saveTo(out);
+    }
+
+    /** Writes the edited document to {@code out} and reopens it. */
+    void saveTo(File out) {
         File in = file;
         List<PdfOps.PageEdit> edits = model.edits();
         // the whole editor is locked: open(out) below would discard edits made during the save
@@ -213,6 +230,7 @@ public final class OrganizeTab extends Tab {
         }
         grid.getChildren().setAll(nodes);
         insertAt = -1;
+        scheduleThumbnails();
 
         int sel = model.selection().size();
         boolean loaded = file != null;
@@ -227,10 +245,43 @@ public final class OrganizeTab extends Tab {
         }
     }
 
+    /** Coalesces the many triggers into one pass, after the next layout. */
+    private void scheduleThumbnails() {
+        if (thumbnailsScheduled) return;
+        thumbnailsScheduled = true;
+        Platform.runLater(() -> {
+            thumbnailsScheduled = false;
+            updateThumbnails();
+        });
+    }
+
+    /** Loads thumbnails for the tiles within a screen of the viewport and drops the others. */
+    private void updateThumbnails() {
+        double view = scroll.getViewportBounds().getHeight();
+        if (thumbs == null || view <= 0) return;
+        grid.applyCss();
+        grid.layout();
+        double top = scroll.getVvalue() * Math.max(0, grid.getHeight() - view);
+        for (Node node : grid.getChildren()) {
+            PageTile t = (PageTile) node;
+            javafx.geometry.Bounds b = t.getBoundsInParent();
+            if (b.getHeight() <= 0) continue; // not laid out yet; a later trigger will come
+            if (b.getMaxY() >= top - view && b.getMinY() <= top + 2 * view) {
+                if (t.show()) thumbs.request(t.page.source(), t::wanted, t::setImage);
+            } else {
+                t.hide();
+            }
+        }
+    }
+
+    /** How many tiles currently hold a thumbnail (for tests). */
+    long loadedThumbnails() {
+        return grid.getChildren().stream().filter(n -> ((PageTile) n).hasImage()).count();
+    }
+
     private PageTile newTile(PageModel.Page p) {
         PageTile t = new PageTile(p);
         t.setAspect(thumbs.aspect(p.source()));
-        thumbs.request(p.source(), t::setImage);
         t.setOnMouseClicked(e -> {
             if (!e.isStillSincePress()) return;
             model.click(p, e.isShortcutDown(), e.isShiftDown());

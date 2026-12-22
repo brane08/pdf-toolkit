@@ -62,10 +62,13 @@ class StampCommand implements Callable<Integer> {
             description = "helvetica, helvetica-bold, times, times-bold, courier, courier-bold (default: ${DEFAULT-VALUE}).")
     String font;
 
-    @Option(names = "--font-file", paramLabel = "TTF", description = "Embed this TrueType/OpenType font (for non-Latin text).")
+    @Option(names = "--font-file", paramLabel = "TTF",
+            description = "Embed this TrueType font, for non-Latin text (CFF-based .otf won't work).")
     Path fontFile;
 
     @Mixin Output out;
+
+    @Mixin InputPassword pw;
 
     @Override
     public Integer call() throws Exception {
@@ -83,8 +86,11 @@ class StampCommand implements Callable<Integer> {
         o.under = under;
         o.font = PdfStamp.BaseFont.parse(font);
         o.fontFile = fontFile;
-        PdfStamp.stamp(input, out.checked(), o);
+        Path target = out.checked();
+        o.password = pw.resolve(input);
+        PdfStamp.stamp(input, target, o);
         out.done();
+        pw.note();
         return 0;
     }
 

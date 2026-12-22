@@ -1,6 +1,5 @@
 package com.github.brane08.pdf.core;
 
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -90,8 +89,10 @@ public final class PdfStamp {
         /** Draw beneath the page content instead of on top. */
         public boolean under;
         public BaseFont font = BaseFont.HELVETICA;
-        /** TrueType/OpenType font to embed (needed for non-Latin text); overrides {@link #font}. */
+        /** TrueType font to embed (needed for non-Latin text); overrides {@link #font}. */
         public Path fontFile;
+        /** Owner password, for encrypted input. */
+        public String password = "";
     }
 
     public static void stamp(Path input, Path output, Options o) throws IOException {
@@ -100,9 +101,9 @@ public final class PdfStamp {
             throw new IllegalArgumentException("Opacity must be between 0 and 1");
         }
         if (!Float.isNaN(o.fontSize) && o.fontSize <= 0) throw new IllegalArgumentException("Font size must be positive");
-        try (PDDocument doc = Loader.loadPDF(input.toFile())) {
+        try (PDDocument doc = PdfFiles.openForChange(input, o.password)) {
             PDFont font = o.fontFile != null
-                    ? PDType0Font.load(doc, o.fontFile.toFile())
+                    ? loadFont(doc, o.fontFile)
                     : new PDType1Font(o.font.name);
             int n = doc.getNumberOfPages();
             List<Integer> pages = o.pages == null || o.pages.isBlank()
@@ -118,6 +119,18 @@ public final class PdfStamp {
                 drawOn(doc, page, font, text, o, opacity, rgb);
             }
             PdfOps.save(doc, output);
+        }
+    }
+
+    private static PDFont loadFont(PDDocument doc, Path file) throws IOException {
+        try {
+            return PDType0Font.load(doc, file.toFile());
+        } catch (IOException e) {
+            if (e.getMessage() != null && e.getMessage().contains("CFF")) {
+                throw new IllegalArgumentException(file + " uses CFF outlines (as most .otf files do), "
+                        + "which can't be embedded; use a TrueType .ttf font", e);
+            }
+            throw e;
         }
     }
 

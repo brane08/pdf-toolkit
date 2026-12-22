@@ -1,6 +1,5 @@
 package com.github.brane08.pdf.core;
 
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.multipdf.Overlay;
 import org.apache.pdfbox.pdmodel.PDDocument;
 
@@ -25,15 +24,17 @@ public final class PdfOverlay {
         public String pages;
         /** Use overlay page i for input page i, repeating the overlay as needed. */
         public boolean cycle;
+        /** Owner password, for encrypted inputs. */
+        public String password = "";
     }
 
     public static void overlay(Path input, Path output, Options o) throws IOException {
         if (o.overlay == null) throw new IllegalArgumentException("Overlay PDF is required");
         boolean ranged = o.pages != null && !o.pages.isBlank();
         if (ranged && o.cycle) throw new IllegalArgumentException("Page ranges can't be combined with cycling overlay pages");
-        try (PDDocument doc = Loader.loadPDF(input.toFile());
-             PDDocument over = Loader.loadPDF(o.overlay.toFile());
-             PDDocument first = o.firstPage == null ? null : Loader.loadPDF(o.firstPage.toFile());
+        try (PDDocument doc = PdfFiles.openForChange(input, o.password);
+             PDDocument over = PdfFiles.openForChange(o.overlay, o.password);
+             PDDocument first = o.firstPage == null ? null : PdfFiles.openForChange(o.firstPage, o.password);
              Overlay ov = new Overlay()) {
             if (over.getNumberOfPages() == 0) throw new IllegalArgumentException(o.overlay + " has no pages");
             ov.setInputPDF(doc);

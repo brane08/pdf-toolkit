@@ -15,10 +15,14 @@ class ReverseCommand implements Callable<Integer> {
 
     @Mixin Output out;
 
+    @Mixin InputPassword pw;
+
     @Override
     public Integer call() throws Exception {
-        PdfOps.reverse(input, out.checked());
+        Path target = out.checked();
+        PdfOps.reverse(input, target, pw.resolve(input));
         out.done();
+        pw.note();
         return 0;
     }
 }

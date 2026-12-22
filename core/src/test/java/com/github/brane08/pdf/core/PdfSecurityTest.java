@@ -34,7 +34,7 @@ class PdfSecurityTest {
         Path enc = tmp.resolve("enc.pdf");
         PdfSecurity.encrypt(plain(), enc, "owner", "user", new PdfSecurity.Permissions(false, true, true, true));
 
-        assertThrows(IOException.class, () -> PdfOps.info(enc));
+        assertThrows(PdfFiles.PasswordException.class, () -> PdfOps.info(enc));
         assertTrue(PdfOps.info(enc, "user").encrypted());
 
         // user password can't lift restrictions...

@@ -42,6 +42,31 @@ final class PageTile extends VBox {
         setStyle(NORMAL);
     }
 
+    /** True while this tile is on or near the screen and should hold its thumbnail. */
+    private volatile boolean wanted;
+
+    boolean wanted() {
+        return wanted;
+    }
+
+    /** Marks the tile as on screen; returns true if its thumbnail still has to be requested. */
+    boolean show() {
+        if (wanted) return false;
+        wanted = true;
+        return true;
+    }
+
+    /** Lets go of the thumbnail once the tile is far off screen. */
+    void hide() {
+        wanted = false;
+        image.setImage(null);
+        placeholder.setVisible(true);
+    }
+
+    boolean hasImage() {
+        return image.getImage() != null;
+    }
+
     void setImage(javafx.scene.image.Image img) {
         image.setImage(img);
         placeholder.setVisible(false);

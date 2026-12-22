@@ -1,9 +1,7 @@
 package com.github.brane08.pdf.core;
 
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
-import org.apache.pdfbox.multipdf.Splitter;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentInformation;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -14,6 +12,7 @@ import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlin
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,6 +22,8 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.IntStream;
 
 /** PDF operations with no UI dependencies; used by both the CLI and the GUI. */
 public final class PdfOps {
@@ -41,26 +42,34 @@ public final class PdfOps {
      * a top-level bookmark named after the file, with that file's own bookmarks nested under it.
      */
     public static void merge(List<Path> inputs, Path output, boolean bookmarks) throws IOException {
+        merge(inputs, output, bookmarks, "");
+    }
+
+    /** As above, with the owner password for encrypted input. */
+    public static void merge(List<Path> inputs, Path output, boolean bookmarks, String password) throws IOException {
         if (inputs.size() < 2) throw new IllegalArgumentException("Need at least two input PDFs");
         List<PDDocument> sources = new ArrayList<>();
         try (PDDocument dest = new PDDocument()) {
             PDFMergerUtility merger = new PDFMergerUtility();
+            NamedDestinations names = new NamedDestinations();
             List<Integer> starts = new ArrayList<>();
             List<List<COSDictionary>> ownBookmarks = new ArrayList<>();
             float version = dest.getVersion();
             for (Path p : inputs) {
-                PDDocument src = Loader.loadPDF(p.toFile());
+                PDDocument src = PdfFiles.openForChange(p, password);
                 sources.add(src);
                 if (sources.size() == 1) dest.setDocumentInformation(src.getDocumentInformation());
                 version = Math.max(version, src.getVersion());
                 starts.add(dest.getNumberOfPages());
                 Set<COSDictionary> before = PageReorder.identitySet();
                 before.addAll(rootBookmarks(dest));
+                names.detach(src, dest.getNumberOfPages());
                 merger.appendDocument(dest, src);
                 List<COSDictionary> added = new ArrayList<>(rootBookmarks(dest));
                 added.removeIf(before::contains);
                 ownBookmarks.add(added);
             }
+            names.attach(dest);
             dest.setVersion(version);
             if (bookmarks) {
                 PDDocumentOutline outline = dest.getDocumentCatalog().getDocumentOutline();
@@ -97,33 +106,112 @@ public final class PdfOps {
 
     /**
      * Splits {@code input} into chunks of {@code pagesPerFile} pages, written to {@code outDir}
-     * as {@code <basename>-<n>.pdf}. Returns the written files in order.
+     * as {@code <basename>-<n>.pdf}. Returns the written files in order. Each part keeps the
+     * bookmarks, links and form fields that belong to its pages (as do the other split modes).
      *
      * @throws FileAlreadyExistsException before anything is written, if a target exists and
      *         {@code overwrite} is false
      */
     public static List<Path> split(Path input, Path outDir, int pagesPerFile, boolean overwrite) throws IOException {
+        return split(input, outDir, pagesPerFile, overwrite, "");
+    }
+
+    /** As above, with the owner password for encrypted input. */
+    public static List<Path> split(Path input, Path outDir, int pagesPerFile, boolean overwrite, String password)
+            throws IOException {
         if (pagesPerFile < 1) throw new IllegalArgumentException("pagesPerFile must be >= 1");
+        return writeParts(input, outDir, overwrite, password, doc -> {
+            List<Part> parts = new ArrayList<>();
+            int n = doc.getNumberOfPages();
+            for (int from = 0; from < n; from += pagesPerFile) {
+                parts.add(new Part("", IntStream.range(from, Math.min(n, from + pagesPerFile)).boxed().toList()));
+            }
+            return parts;
+        });
+    }
+
+    /**
+     * One file per comma-separated item of {@code ranges}: {@code "1-3,4-9,10-"} writes three.
+     * Items follow {@link PageRanges}.
+     */
+    public static List<Path> splitAt(Path input, Path outDir, String ranges, boolean overwrite, String password)
+            throws IOException {
+        if (ranges == null || ranges.isBlank()) throw new IllegalArgumentException("No page ranges given");
+        return writeParts(input, outDir, overwrite, password, doc -> {
+            List<Part> parts = new ArrayList<>();
+            for (String item : ranges.split(",")) {
+                parts.add(new Part("", PageRanges.parse(item, doc.getNumberOfPages())));
+            }
+            return parts;
+        });
+    }
+
+    /**
+     * One file per top-level bookmark, running to the page before the next one, named
+     * {@code <basename>-<n>-<title>.pdf}. Pages before the first bookmark become a "front" file.
+     */
+    public static List<Path> splitByBookmarks(Path input, Path outDir, boolean overwrite, String password)
+            throws IOException {
+        return writeParts(input, outDir, overwrite, password, doc -> {
+            TreeMap<Integer, String> starts = new TreeMap<>();
+            for (COSDictionary dict : rootBookmarks(doc)) {
+                PDOutlineItem item = new PDOutlineItem(dict);
+                PDPage page = item.findDestinationPage(doc);
+                int index = page == null ? -1 : doc.getPages().indexOf(page);
+                if (index >= 0) starts.putIfAbsent(index, fileName(item.getTitle()));
+            }
+            if (starts.isEmpty()) throw new IllegalArgumentException(input + " has no bookmarks to split at");
+            starts.putIfAbsent(0, "front");
+            List<Part> parts = new ArrayList<>();
+            for (var e : starts.entrySet()) {
+                Integer next = starts.higherKey(e.getKey());
+                int end = next == null ? doc.getNumberOfPages() : next;
+                parts.add(new Part(e.getValue(), IntStream.range(e.getKey(), end).boxed().toList()));
+            }
+            return parts;
+        });
+    }
+
+    private record Part(String title, List<Integer> pages) {}
+
+    private interface Planner {
+        List<Part> plan(PDDocument doc) throws IOException;
+    }
+
+    private static List<Path> writeParts(Path input, Path outDir, boolean overwrite, String password, Planner planner)
+            throws IOException {
+        List<Part> parts;
+        try (PDDocument doc = PdfFiles.openForChange(input, password)) {
+            parts = planner.plan(doc);
+        }
         Files.createDirectories(outDir);
         String base = stripPdfExtension(input.getFileName().toString());
+        int width = String.valueOf(parts.size()).length();
         List<Path> written = new ArrayList<>();
-        try (PDDocument doc = Loader.loadPDF(input.toFile())) {
-            Splitter splitter = new Splitter();
-            splitter.setSplitAtPage(pagesPerFile);
-            List<PDDocument> parts = splitter.split(doc);
-            try {
-                int width = String.valueOf(parts.size()).length();
-                for (int i = 0; i < parts.size(); i++) {
-                    Path out = outDir.resolve(base + "-" + String.format("%0" + width + "d", i + 1) + ".pdf");
-                    if (!overwrite && Files.exists(out)) throw new FileAlreadyExistsException(out.toString());
-                    written.add(out);
-                }
-                for (int i = 0; i < parts.size(); i++) save(parts.get(i), written.get(i));
-            } finally {
-                for (PDDocument part : parts) part.close();
+        for (int i = 0; i < parts.size(); i++) {
+            String title = parts.get(i).title();
+            Path out = outDir.resolve(base + "-" + String.format("%0" + width + "d", i + 1)
+                    + (title.isEmpty() ? "" : "-" + title) + ".pdf");
+            if (!overwrite && Files.exists(out)) throw new FileAlreadyExistsException(out.toString());
+            written.add(out);
+        }
+        for (int i = 0; i < parts.size(); i++) {
+            // a fresh copy per part: dropping the other pages is what preserves the rest
+            try (PDDocument doc = PdfFiles.openForChange(input, password)) {
+                PageReorder.apply(doc, parts.get(i).pages());
+                save(doc, written.get(i));
             }
         }
         return written;
+    }
+
+    /** A bookmark title made safe for use in a file name on any platform. */
+    static String fileName(String title) {
+        String clean = title == null ? "" : title.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]+", "_").strip();
+        while (clean.getBytes(StandardCharsets.UTF_8).length > 80) {
+            clean = clean.substring(0, clean.offsetByCodePoints(clean.length(), -1));
+        }
+        return clean.isEmpty() ? "untitled" : clean;
     }
 
     // ---- page selection ------------------------------------------------------------------
@@ -133,7 +221,12 @@ public final class PdfOps {
      * Bookmarks, links and form fields of kept pages are preserved.
      */
     public static void selectPages(Path input, String ranges, Path output) throws IOException {
-        try (PDDocument doc = Loader.loadPDF(input.toFile())) {
+        selectPages(input, ranges, output, "");
+    }
+
+    /** As above, with the owner password for encrypted input. */
+    public static void selectPages(Path input, String ranges, Path output, String password) throws IOException {
+        try (PDDocument doc = PdfFiles.openForChange(input, password)) {
             PageReorder.apply(doc, PageRanges.parse(ranges, doc.getNumberOfPages()));
             save(doc, output);
         }
@@ -141,7 +234,12 @@ public final class PdfOps {
 
     /** Writes every page except those in {@code ranges}. */
     public static void deletePages(Path input, String ranges, Path output) throws IOException {
-        try (PDDocument doc = Loader.loadPDF(input.toFile())) {
+        deletePages(input, ranges, output, "");
+    }
+
+    /** As above, with the owner password for encrypted input. */
+    public static void deletePages(Path input, String ranges, Path output, String password) throws IOException {
+        try (PDDocument doc = PdfFiles.openForChange(input, password)) {
             List<Integer> keep = PageRanges.complement(ranges, doc.getNumberOfPages());
             if (keep.isEmpty()) throw new IllegalArgumentException("Refusing to delete every page");
             PageReorder.apply(doc, keep);
@@ -151,7 +249,12 @@ public final class PdfOps {
 
     /** Writes all pages in reverse order. */
     public static void reverse(Path input, Path output) throws IOException {
-        try (PDDocument doc = Loader.loadPDF(input.toFile())) {
+        reverse(input, output, "");
+    }
+
+    /** As above, with the owner password for encrypted input. */
+    public static void reverse(Path input, Path output, String password) throws IOException {
+        try (PDDocument doc = PdfFiles.openForChange(input, password)) {
             List<Integer> order = new ArrayList<>();
             for (int i = doc.getNumberOfPages() - 1; i >= 0; i--) order.add(i);
             PageReorder.apply(doc, order);
@@ -164,8 +267,13 @@ public final class PdfOps {
      * {@code ranges} null or blank means all pages.
      */
     public static void rotate(Path input, int degrees, String ranges, Path output) throws IOException {
+        rotate(input, degrees, ranges, output, "");
+    }
+
+    /** As above, with the owner password for encrypted input. */
+    public static void rotate(Path input, int degrees, String ranges, Path output, String password) throws IOException {
         if (degrees % 90 != 0) throw new IllegalArgumentException("Rotation must be a multiple of 90");
-        try (PDDocument doc = Loader.loadPDF(input.toFile())) {
+        try (PDDocument doc = PdfFiles.openForChange(input, password)) {
             int n = doc.getNumberOfPages();
             List<Integer> pages = ranges == null || ranges.isBlank()
                     ? PageRanges.parse("1-z", n) : PageRanges.parse(ranges, n);
@@ -191,7 +299,7 @@ public final class PdfOps {
      */
     public static void editPages(Path input, List<PageEdit> edits, Path output) throws IOException {
         if (edits.isEmpty()) throw new IllegalArgumentException("A document needs at least one page");
-        try (PDDocument doc = Loader.loadPDF(input.toFile())) {
+        try (PDDocument doc = PdfFiles.openForChange(input, "")) {
             int n = doc.getNumberOfPages();
             List<Integer> order = new ArrayList<>();
             for (PageEdit e : edits) {
@@ -217,12 +325,21 @@ public final class PdfOps {
      * longer file are appended.
      */
     public static void interleave(Path fronts, Path backs, boolean reverseBacks, Path output) throws IOException {
-        try (PDDocument f = Loader.loadPDF(fronts.toFile());
-             PDDocument b = Loader.loadPDF(backs.toFile())) {
+        interleave(fronts, backs, reverseBacks, output, "");
+    }
+
+    /** As above, with the owner password for encrypted input. */
+    public static void interleave(Path fronts, Path backs, boolean reverseBacks, Path output, String password) throws IOException {
+        try (PDDocument f = PdfFiles.openForChange(fronts, password);
+             PDDocument b = PdfFiles.openForChange(backs, password)) {
             int nf = f.getNumberOfPages();
             int nb = b.getNumberOfPages();
             float version = Math.max(f.getVersion(), b.getVersion());
+            NamedDestinations names = new NamedDestinations();
+            names.detach(f, 0);
+            names.detach(b, nf);
             new PDFMergerUtility().appendDocument(f, b); // backs now at nf..nf+nb-1
+            names.attach(f);
             List<Integer> order = new ArrayList<>();
             for (int i = 0; i < Math.max(nf, nb); i++) {
                 if (i < nf) order.add(i);
@@ -244,7 +361,7 @@ public final class PdfOps {
     }
 
     public static Info info(Path input, String password) throws IOException {
-        try (PDDocument doc = Loader.loadPDF(input.toFile(), password == null ? "" : password)) {
+        try (PDDocument doc = PdfFiles.open(input, password)) {
             PDDocumentInformation di = doc.getDocumentInformation();
             return new Info(doc.getNumberOfPages(), di.getTitle(), di.getAuthor(), di.getProducer(),
                     doc.isEncrypted(), doc.getVersion());

@@ -54,7 +54,9 @@ final class PageReorder {
         tree.forEach(pages::add);
         if (isIdentity(order, pages.size())) return;
 
-        for (PDPage p : pages) materializeInherited(p);
+        // only pages that survive need their inherited attributes; skipping the rest matters when
+        // splitting, which drops nearly every page, once per part
+        for (int i : new java.util.LinkedHashSet<>(order)) materializeInherited(pages.get(i));
 
         Set<COSDictionary> kept = identitySet();
         List<PDPage> newPages = new ArrayList<>();

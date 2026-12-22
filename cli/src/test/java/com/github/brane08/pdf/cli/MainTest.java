@@ -66,6 +66,41 @@ class MainTest {
     }
 
     @Test
+    void restrictedInputNeedsOwnerPassword() throws IOException {
+        String in = pdf("in.pdf", 2);
+        assertEquals(0, Main.run("encrypt", in, "-O", "own", "--no-modify", "-o", out("e.pdf")));
+        assertEquals(1, Main.run("reverse", out("e.pdf"), "-o", out("r.pdf")));
+        assertEquals(1, Main.run("merge", in, out("e.pdf"), "-o", out("m.pdf")));
+        assertEquals(0, Main.run("merge", in, out("e.pdf"), "-P", "own", "-o", out("m.pdf")));
+        assertEquals(4, pages(out("m.pdf")));
+        assertFalse(PdfOps.info(Path.of(out("m.pdf"))).encrypted());
+    }
+
+    @Test
+    void mistypedOptionIsNotTakenForAFile() throws IOException {
+        String in = pdf("in.pdf", 1);
+        assertEquals(2, Main.run("merge", in, in, "--bokmarks", "-o", out("m.pdf")));
+        assertEquals(2, Main.run("img2pdf", "--margn", "3", "-o", out("m.pdf")));
+    }
+
+    @Test
+    void splitModesAreExclusive() throws IOException {
+        String in = pdf("in.pdf", 5);
+        assertEquals(0, Main.run("split", in, "--at", "-2,3-", "-d", out("at")));
+        assertEquals(2, pages(out("at/in-1.pdf")));
+        assertEquals(2, Main.run("split", in, "--at", "1", "-n", "2", "-d", out("x")));
+    }
+
+    @Test
+    void textGoesToAFileAndVersionComesFromThePom() throws IOException {
+        String in = pdf("in.pdf", 1);
+        assertEquals(0, Main.run("text", in, "-o", out("t.txt")));
+        assertEquals(1, Main.run("text", in, "-o", out("t.txt")));
+        var version = Main.commandLine().getSubcommands().get("merge").getParent().getCommandSpec().version();
+        assertTrue(version[0].matches("pdft \\d+\\.\\d+.*"), version[0]);
+    }
+
+    @Test
     void usageErrorsExitWith2() throws IOException {
         String in = pdf("in.pdf", 1);
         assertEquals(2, Main.run("merge", in, "-o", out("m.pdf")));   // needs 2 inputs
