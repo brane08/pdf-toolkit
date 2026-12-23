@@ -45,7 +45,7 @@ public final class MetaTab extends ToolTab {
         }
         other = new Label();
         other.setWrapText(true);
-        other.setStyle("-fx-opacity: 0.75;");
+        other.getStyleClass().add("muted");
         strip = new CheckBox("Remove all other metadata (dates, custom fields, XMP)");
         stripXmp = new CheckBox("Remove XMP metadata");
         stripXmp.disableProperty().bind(strip.selectedProperty());

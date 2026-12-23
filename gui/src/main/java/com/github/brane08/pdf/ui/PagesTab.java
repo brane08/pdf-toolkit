@@ -37,7 +37,7 @@ public final class PagesTab extends ToolTab {
         ranges.disableProperty().bind(reverse.selectedProperty());
 
         Label hint = new Label("Pages are kept in the order you list them, so \"3,1,2\" also reorders.");
-        hint.setStyle("-fx-opacity: 0.7;");
+        hint.getStyleClass().add("muted");
         return Ui.form("Input", input, "Mode", new HBox(16, keep, delete, reverse), "Pages", ranges, null, hint);
     }
 

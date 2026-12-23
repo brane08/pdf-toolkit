@@ -1,5 +1,6 @@
 package com.github.brane08.pdf.cli;
 
+import com.github.brane08.pdf.core.PdfFiles;
 import com.github.brane08.pdf.core.PdfOps;
 import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
@@ -48,6 +49,7 @@ class SplitCommand implements Callable<Integer> {
     @Override
     public Integer call() throws Exception {
         String password = pw.resolve(input);
+        boolean attachments = PdfFiles.hasAttachments(input, password);
         try {
             List<Path> written;
             if (mode != null && mode.at != null) written = PdfOps.splitAt(input, dir, mode.at, force, password);
@@ -57,6 +59,7 @@ class SplitCommand implements Callable<Integer> {
         } catch (FileAlreadyExistsException e) {
             throw new FileAlreadyExistsException(e.getFile() + " (use --force to overwrite)");
         }
+        if (attachments) System.err.println("note: the file's attachments are not included in the parts");
         pw.note();
         return 0;
     }

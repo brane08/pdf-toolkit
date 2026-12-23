@@ -108,6 +108,7 @@ public final class PdfOps {
      * Splits {@code input} into chunks of {@code pagesPerFile} pages, written to {@code outDir}
      * as {@code <basename>-<n>.pdf}. Returns the written files in order. Each part keeps the
      * bookmarks, links and form fields that belong to its pages (as do the other split modes).
+     * The document's file attachments are left out ({@link PdfFiles#hasAttachments}).
      *
      * @throws FileAlreadyExistsException before anything is written, if a target exists and
      *         {@code overwrite} is false
@@ -180,29 +181,30 @@ public final class PdfOps {
 
     private static List<Path> writeParts(Path input, Path outDir, boolean overwrite, String password, Planner planner)
             throws IOException {
-        List<Part> parts;
-        try (PDDocument doc = PdfFiles.openForChange(input, password)) {
-            parts = planner.plan(doc);
-        }
-        Files.createDirectories(outDir);
-        String base = stripPdfExtension(input.getFileName().toString());
-        int width = String.valueOf(parts.size()).length();
-        List<Path> written = new ArrayList<>();
-        for (int i = 0; i < parts.size(); i++) {
-            String title = parts.get(i).title();
-            Path out = outDir.resolve(base + "-" + String.format("%0" + width + "d", i + 1)
-                    + (title.isEmpty() ? "" : "-" + title) + ".pdf");
-            if (!overwrite && Files.exists(out)) throw new FileAlreadyExistsException(out.toString());
-            written.add(out);
-        }
-        for (int i = 0; i < parts.size(); i++) {
-            // a fresh copy per part: dropping the other pages is what preserves the rest
-            try (PDDocument doc = PdfFiles.openForChange(input, password)) {
-                PageReorder.apply(doc, parts.get(i).pages());
-                save(doc, written.get(i));
+        try (PDDocument source = PdfFiles.openForChange(input, password)) {
+            List<Part> parts = planner.plan(source);
+            Files.createDirectories(outDir);
+            String base = stripPdfExtension(input.getFileName().toString());
+            int width = String.valueOf(parts.size()).length();
+            List<Path> written = new ArrayList<>();
+            for (int i = 0; i < parts.size(); i++) {
+                String title = parts.get(i).title();
+                Path out = outDir.resolve(base + "-" + String.format("%0" + width + "d", i + 1)
+                        + (title.isEmpty() ? "" : "-" + title) + ".pdf");
+                if (!overwrite && Files.exists(out)) throw new FileAlreadyExistsException(out.toString());
+                written.add(out);
             }
+            NamedDestinations.resolvePageNumbers(source);
+            List<PDPage> pages = new ArrayList<>();
+            source.getPages().forEach(pages::add);
+            for (int i = 0; i < parts.size(); i++) {
+                try (PDDocument part = PartCopy.of(source, pages, parts.get(i).pages())) {
+                    PageReorder.reorder(part, parts.get(i).pages());
+                    save(part, written.get(i));
+                }
+            }
+            return written;
         }
-        return written;
     }
 
     /** A bookmark title made safe for use in a file name on any platform. */

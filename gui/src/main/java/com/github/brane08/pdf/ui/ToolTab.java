@@ -34,7 +34,7 @@ abstract class ToolTab extends Tab {
     protected final void build() {
         Label desc = new Label(description);
         desc.setWrapText(true);
-        desc.setStyle("-fx-opacity: 0.75;");
+        desc.getStyleClass().add("muted");
         Node body = body();
         VBox.setVgrow(body, Priority.ALWAYS);
         HBox bottom = new HBox(Ui.spacer(), action);

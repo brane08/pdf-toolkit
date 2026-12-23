@@ -101,9 +101,9 @@ public final class OrganizeTab extends Tab {
                 group(undo, redo, all), group(new Label("Size"), zoom));
 
         grid.setPadding(new Insets(12));
-        grid.setStyle("-fx-background-color: #ececec;");
+        grid.getStyleClass().add("page-grid");
         scroll.setFitToWidth(true);
-        scroll.setStyle("-fx-background: #ececec; -fx-background-color: #ececec;");
+        scroll.getStyleClass().add("page-scroll");
         VBox.setVgrow(scroll, Priority.ALWAYS);
         grid.minHeightProperty().bind(scroll.heightProperty().subtract(4)); // whole area is a drop/click target
 
@@ -119,7 +119,7 @@ public final class OrganizeTab extends Tab {
         HBox bottom = new HBox(12, summary, Ui.spacer(), save);
         bottom.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         Label hint = new Label("Click to select, Ctrl/Shift+click for more. Drag pages to reorder.");
-        hint.setStyle("-fx-opacity: 0.75;");
+        hint.getStyleClass().add("muted");
         VBox root = new VBox(10, hint, toolbar, scroll, bottom);
         root.setPadding(new Insets(12));
         setContent(root);

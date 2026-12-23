@@ -88,8 +88,8 @@ public final class StampTab extends ToolTab {
                 "Input", input,
                 "Text", text,
                 null, diagonal,
-                "Position", new HBox(16, position, new Label("Size (pt)"), size, new Label("First number"), firstNumber),
-                "Look", new HBox(10, color, new Label("Opacity"), opacity, opacityValue, under),
+                "Position", row(16, position, new Label("Size (pt)"), size, new Label("First number"), firstNumber),
+                "Look", row(10, color, new Label("Opacity"), opacity, opacityValue, under),
                 "Pages", pages,
                 "Font", new HBox(10, font, fontFile));
     }
@@ -126,5 +126,12 @@ public final class StampTab extends ToolTab {
             PdfStamp.stamp(in.toPath(), out.toPath(), o);
             return "Saved " + out.getName();
         }, action);
+    }
+
+    /** Controls side by side, vertically centred so labels line up with their fields. */
+    private static HBox row(double spacing, Node... controls) {
+        HBox box = new HBox(spacing, controls);
+        box.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        return box;
     }
 }

@@ -1,5 +1,6 @@
 package com.github.brane08.pdf.ui;
 
+import com.github.brane08.pdf.core.PdfFiles;
 import com.github.brane08.pdf.core.PdfOps;
 import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
@@ -74,6 +75,7 @@ public final class SplitTab extends ToolTab {
         if (dir == null) return;
         boolean force = overwrite.isSelected();
         ui.run("Splitting…", () -> {
+            boolean attachments = PdfFiles.hasAttachments(in.toPath(), "");
             List<Path> parts;
             try {
                 parts = switch (how) {
@@ -84,7 +86,8 @@ public final class SplitTab extends ToolTab {
             } catch (FileAlreadyExistsException e) {
                 throw new IOException(e.getFile() + " already exists. Tick “Overwrite existing files” to replace it.");
             }
-            return "Wrote " + parts.size() + " file(s) to " + dir.getName();
+            return "Wrote " + parts.size() + " file(s) to " + dir.getName()
+                    + (attachments ? " (without the file's attachments)" : "");
         }, action);
     }
 }

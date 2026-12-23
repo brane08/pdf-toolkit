@@ -3,6 +3,7 @@ package com.github.brane08.pdf.core;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSString;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -42,6 +43,7 @@ final class NamedDestinations {
      * in the merged document.
      */
     void detach(PDDocument src, int offset) {
+        resolvePageNumbers(src);
         COSDictionary catalog = src.getDocumentCatalog().getCOSObject();
         COSDictionary names = catalog.getCOSDictionary(COSName.NAMES);
 
@@ -132,6 +134,44 @@ final class NamedDestinations {
             if (kids != null) {
                 for (int i = 0; i < kids.size(); i++) {
                     if (kids.getObject(i) instanceof COSDictionary kid) todo.add(kid);
+                }
+            }
+        }
+    }
+
+    private static final Set<String> VIEWS = Set.of("XYZ", "Fit", "FitH", "FitV", "FitR", "FitB", "FitBH", "FitBV");
+    private static final Set<String> REMOTE = Set.of("GoToR", "GoToE");
+
+    /**
+     * Makes destinations that give their page by number ({@code [4 /Fit]}: not strictly valid
+     * within a document, but viewers accept it) refer to the page itself, so that they survive
+     * pages moving. Destinations in other files are left alone; they must use numbers.
+     */
+    static void resolvePageNumbers(PDDocument doc) {
+        List<COSDictionary> pages = new ArrayList<>();
+        for (PDPage p : doc.getPages()) pages.add(p.getCOSObject());
+        Set<COSBase> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        Deque<COSBase> todo = new ArrayDeque<>();
+        todo.push(doc.getDocument().getTrailer());
+        while (!todo.isEmpty()) {
+            COSBase node = todo.pop();
+            if (!seen.add(node)) continue;
+            if (node instanceof COSDictionary dict) {
+                boolean remote = dict.getDictionaryObject(COSName.S) instanceof COSName s && REMOTE.contains(s.getName());
+                for (COSName key : dict.keySet()) {
+                    COSBase value = dict.getDictionaryObject(key);
+                    if (value != null && !(remote && D.equals(key))) todo.push(value);
+                }
+            } else if (node instanceof COSArray array) {
+                if (array.size() >= 2 && array.getObject(0) instanceof COSInteger n
+                        && array.getObject(1) instanceof COSName view && VIEWS.contains(view.getName())
+                        && n.intValue() >= 0 && n.intValue() < pages.size()) {
+                    array.set(0, pages.get(n.intValue()));
+                    continue;
+                }
+                for (int i = 0; i < array.size(); i++) {
+                    COSBase value = array.getObject(i);
+                    if (value != null) todo.push(value);
                 }
             }
         }
