@@ -49,6 +49,12 @@ final class PageReorder {
 
     /** Makes the document's pages {@code order} (0-based, duplicates allowed). */
     static void apply(PDDocument doc, List<Integer> order) throws IOException {
+        NamedDestinations.resolvePageNumbers(doc);
+        reorder(doc, order);
+    }
+
+    /** As {@link #apply}, for a document that has no destinations giving pages by number. */
+    static void reorder(PDDocument doc, List<Integer> order) throws IOException {
         PDPageTree tree = doc.getPages();
         List<PDPage> pages = new ArrayList<>();
         tree.forEach(pages::add);

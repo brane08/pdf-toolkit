@@ -17,6 +17,7 @@ import javax.imageio.ImageReader;
 import javax.imageio.metadata.IIOMetadata;
 import javax.imageio.stream.ImageInputStream;
 import java.awt.image.BufferedImage;
+import java.awt.image.IndexColorModel;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -92,10 +93,9 @@ public final class PdfImages {
                 int frames = format.startsWith("tif") ? reader.getNumImages(true) : 1;
                 for (int i = 0; i < frames; i++) {
                     BufferedImage image = reader.read(i);
-                    PDImageXObject x = image.getType() == BufferedImage.TYPE_BYTE_BINARY
-                            && image.getColorModel().getPixelSize() == 1
+                    PDImageXObject x = isBlackAndWhite(image)
                             ? CCITTFactory.createFromImage(doc, image)
-                            : LosslessFactory.createFromImage(doc, image);
+                            : LosslessFactory.createFromImage(doc, withoutBitmapPalette(image));
                     place(doc, x, dpi(reader, i), 1, o);
                 }
             } finally {
@@ -106,30 +106,31 @@ public final class PdfImages {
         }
     }
 
-    private static void place(PDDocument doc, PDImageXObject image, float fileDpi, int orientation, Options o)
+    private static void place(PDDocument doc, PDImageXObject image, Dpi fileDpi, int orientation, Options o)
             throws IOException {
         boolean sideways = orientation >= 5;
-        float pxW = sideways ? image.getHeight() : image.getWidth();
-        float pxH = sideways ? image.getWidth() : image.getHeight();
+        Dpi dpi = fileDpi != null ? fileDpi : new Dpi(96, 96);
+        if (!Float.isNaN(o.dpi)) dpi = new Dpi(o.dpi, o.dpi * dpi.y() / dpi.x()); // pixels keep their shape
+        float storedW = image.getWidth() * 72 / dpi.x();
+        float storedH = image.getHeight() * 72 / dpi.y();
+        float natW = sideways ? storedH : storedW; // natural size as displayed, in points
+        float natH = sideways ? storedW : storedH;
 
         float w, h, pageW, pageH;
         if (o.pageSize == PageSize.FIT) {
-            float dpi = !Float.isNaN(o.dpi) ? o.dpi : fileDpi >= 1 ? fileDpi : 96;
-            w = pxW * 72 / dpi;
-            h = pxH * 72 / dpi;
-            float shrink = Math.min(1, (MAX_PAGE - 2 * o.margin) / Math.max(w, h));
-            w *= shrink;
-            h *= shrink;
+            float shrink = Math.min(1, (MAX_PAGE - 2 * o.margin) / Math.max(natW, natH));
+            w = natW * shrink;
+            h = natH * shrink;
             pageW = w + 2 * o.margin;
             pageH = h + 2 * o.margin;
         } else {
-            boolean landscape = pxW > pxH;
+            boolean landscape = natW > natH;
             pageW = landscape ? o.pageSize.box.getHeight() : o.pageSize.box.getWidth();
             pageH = landscape ? o.pageSize.box.getWidth() : o.pageSize.box.getHeight();
-            float scale = Math.min((pageW - 2 * o.margin) / pxW, (pageH - 2 * o.margin) / pxH);
+            float scale = Math.min((pageW - 2 * o.margin) / natW, (pageH - 2 * o.margin) / natH);
             if (scale <= 0) throw new IllegalArgumentException("Margin leaves no room for the image");
-            w = pxW * scale;
-            h = pxH * scale;
+            w = natW * scale;
+            h = natH * scale;
         }
         PDPage page = new PDPage(new PDRectangle(pageW, pageH));
         doc.addPage(page);
@@ -151,19 +152,51 @@ public final class PdfImages {
         }
     }
 
-    /** Horizontal resolution recorded in the file, or 0 if it has none. */
-    private static float dpi(ImageReader reader, int frame) {
+    /** True for 1-bit black and white, the only thing CCITT compression can represent. */
+    private static boolean isBlackAndWhite(BufferedImage image) {
+        if (!(image.getColorModel() instanceof IndexColorModel palette)
+                || palette.getPixelSize() != 1 || palette.getMapSize() != 2) return false;
+        int a = palette.getRGB(0);
+        int b = palette.getRGB(1);
+        return Math.min(a, b) == 0xFF000000 && Math.max(a, b) == 0xFFFFFFFF;
+    }
+
+    /** PDFBox encodes any 1-bit image as black and white, ignoring its palette; full colour avoids that. */
+    private static BufferedImage withoutBitmapPalette(BufferedImage image) {
+        if (image.getColorModel().getPixelSize() != 1) return image;
+        boolean alpha = image.getColorModel().hasAlpha();
+        BufferedImage full = new BufferedImage(image.getWidth(), image.getHeight(),
+                alpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) full.setRGB(x, y, image.getRGB(x, y));
+        }
+        return full;
+    }
+
+    /** Pixels per inch along the stored image's rows and columns; fax scans differ in the two. */
+    private record Dpi(float x, float y) {}
+
+    /** The resolution recorded in the file, or null if it has none. */
+    private static Dpi dpi(ImageReader reader, int frame) {
         try {
             IIOMetadata meta = reader.getImageMetadata(frame);
-            if (meta == null || !meta.isStandardMetadataFormatSupported()) return 0;
-            NodeList nodes = ((Element) meta.getAsTree("javax_imageio_1.0"))
-                    .getElementsByTagName("HorizontalPixelSize");
-            if (nodes.getLength() == 0) return 0;
-            float mmPerPixel = Float.parseFloat(((Element) nodes.item(0)).getAttribute("value"));
-            return mmPerPixel > 0 ? Math.round(25.4f / mmPerPixel) : 0;
+            if (meta == null || !meta.isStandardMetadataFormatSupported()) return null;
+            Element tree = (Element) meta.getAsTree("javax_imageio_1.0");
+            float x = dpi(tree, "HorizontalPixelSize");
+            float y = dpi(tree, "VerticalPixelSize");
+            if (x < 1) return null;
+            // an implausible ratio means damaged metadata, not a real scan
+            return y < 1 || Math.max(x / y, y / x) > 4 ? new Dpi(x, x) : new Dpi(x, y);
         } catch (IOException | RuntimeException e) {
-            return 0; // damaged metadata is no reason to refuse the picture
+            return null; // damaged metadata is no reason to refuse the picture
         }
+    }
+
+    private static float dpi(Element tree, String pixelSize) {
+        NodeList nodes = tree.getElementsByTagName(pixelSize);
+        if (nodes.getLength() == 0) return 0;
+        float mm = Float.parseFloat(((Element) nodes.item(0)).getAttribute("value"));
+        return mm > 0 ? Math.round(25.4f / mm) : 0;
     }
 
     /** The EXIF orientation tag (1-8) of a JPEG, or 1. */

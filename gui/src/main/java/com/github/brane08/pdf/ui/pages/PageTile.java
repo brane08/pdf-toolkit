@@ -1,5 +1,6 @@
 package com.github.brane08.pdf.ui.pages;
 
+import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.image.ImageView;
@@ -10,14 +11,7 @@ import javafx.scene.layout.VBox;
 /** One thumbnail in the grid: image (rotated by the pending edit) and a caption. */
 final class PageTile extends VBox {
 
-    private static final String BASE = "-fx-padding: 6; -fx-background-radius: 6; -fx-border-radius: 6; "
-            + "-fx-border-width: 2; ";
-    private static final String NORMAL = BASE + "-fx-border-color: transparent; -fx-background-color: transparent;";
-    private static final String SELECTED = BASE + "-fx-border-color: #3d7fd9; -fx-background-color: #dde9fa;";
-    private static final String MARK_BEFORE = "-fx-border-color: transparent transparent transparent #e0661a; "
-            + "-fx-border-width: 0 0 0 4; -fx-border-insets: 0 0 0 -5;";
-    private static final String MARK_AFTER = "-fx-border-color: transparent #e0661a transparent transparent; "
-            + "-fx-border-width: 0 4 0 0; -fx-border-insets: 0 -5 0 0;";
+    private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
 
     final PageModel.Page page;
     private final ImageView image = new ImageView();
@@ -31,15 +25,16 @@ final class PageTile extends VBox {
         this.page = page;
         image.setPreserveRatio(true);
         image.setSmooth(true);
-        placeholder.setStyle("-fx-background-color: white; -fx-border-color: #c8c8c8;");
+        placeholder.getStyleClass().add("placeholder");
+        image.getStyleClass().add("thumbnail");
         box.getChildren().addAll(placeholder, image);
         box.setAlignment(Pos.CENTER);
-        caption.setStyle("-fx-font-size: 11px;");
+        caption.getStyleClass().add("caption");
         marker.getChildren().add(box);
         setAlignment(Pos.CENTER);
         setSpacing(4);
         getChildren().addAll(marker, caption);
-        setStyle(NORMAL);
+        getStyleClass().add("page-tile");
     }
 
     /** True while this tile is on or near the screen and should hold its thumbnail. */
@@ -70,8 +65,6 @@ final class PageTile extends VBox {
     void setImage(javafx.scene.image.Image img) {
         image.setImage(img);
         placeholder.setVisible(false);
-        // shadow so white pages stand out from the background
-        image.setStyle("-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 4, 0, 0, 1);");
     }
 
     void setAspect(double aspect) {
@@ -94,11 +87,12 @@ final class PageTile extends VBox {
         placeholder.setMaxSize(sideways ? h : w, sideways ? w : h);
         String rot = page.rotation() == 0 ? "" : "  ↻" + page.rotation() + "°";
         caption.setText(position + "  (p. " + (page.source() + 1) + ")" + rot);
-        setStyle(selected ? SELECTED : NORMAL);
+        pseudoClassStateChanged(SELECTED, selected);
     }
 
     /** -1 = none, 0 = insertion line before this tile, 1 = after it. */
     void setInsertMark(int where) {
-        marker.setStyle(where < 0 ? "" : where == 0 ? MARK_BEFORE : MARK_AFTER);
+        marker.getStyleClass().removeAll("insert-before", "insert-after");
+        if (where >= 0) marker.getStyleClass().add(where == 0 ? "insert-before" : "insert-after");
     }
 }

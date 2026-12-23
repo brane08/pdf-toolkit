@@ -10,13 +10,17 @@ import com.github.brane08.pdf.ui.RotateTab;
 import com.github.brane08.pdf.ui.SecurityTab;
 import com.github.brane08.pdf.ui.SplitTab;
 import com.github.brane08.pdf.ui.StampTab;
+import com.github.brane08.pdf.ui.Themes;
 import com.github.brane08.pdf.ui.Ui;
 import com.github.brane08.pdf.ui.pages.OrganizeTab;
 import javafx.application.Application;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.control.Label;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 import javafx.stage.Stage;
 
 public class PdfToolsApp extends Application {
@@ -38,11 +42,15 @@ public class PdfToolsApp extends Application {
 
         BorderPane root = new BorderPane();
         root.setCenter(tabs);
-        root.setBottom(ui.status());
-        BorderPane.setMargin(ui.status(), new Insets(6, 12, 8, 12));
+        HBox bottom = new HBox(8, ui.status(), Ui.spacer(), new Label("Theme"), Themes.picker());
+        bottom.setAlignment(Pos.CENTER_LEFT);
+        bottom.setPadding(new Insets(6, 12, 8, 12));
+        root.setBottom(bottom);
 
         stage.setTitle("PDF Tools");
-        stage.setScene(new Scene(root, 960, 640));
+        Scene scene = new Scene(root, 1040, 680);
+        scene.getStylesheets().add(Ui.class.getResource("app.css").toExternalForm());
+        stage.setScene(scene);
         stage.setOnCloseRequest(e -> {
             if (!organize.confirmDiscard()) e.consume();
         });

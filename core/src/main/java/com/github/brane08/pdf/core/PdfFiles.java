@@ -66,6 +66,13 @@ public final class PdfFiles {
         openForChange(input, password).close();
     }
 
+    /** Whether the document as a whole has files attached (not counting attachments placed on a page). */
+    public static boolean hasAttachments(Path input, String password) throws IOException {
+        try (PDDocument doc = open(input, password)) {
+            return PartCopy.hasAttachments(doc);
+        }
+    }
+
     public static boolean isEncrypted(Path input, String password) throws IOException {
         try (PDDocument doc = open(input, password)) {
             return doc.isEncrypted();

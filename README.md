@@ -77,6 +77,7 @@ pdft info -P - *.pdf
   fonts can't be embedded).
 - `img2pdf` embeds JPEGs as they are (no recompression) and follows their EXIF orientation.
   `text` extracts what is in the file; there is no OCR for scans.
+- `split` leaves out files attached to the document, and says so.
 - `meta` edits the Info dictionary. If the file also has an XMP packet (which many viewers
   prefer), it says so; `--strip-xmp` removes it.
 - Exit codes: 0 ok, 1 operation failed, 2 bad arguments.
@@ -114,6 +115,9 @@ JVM build on pushes and pull requests; start it by hand to also build and test t
 
 Tabs for Merge, Organize, Split, Pages (keep/delete/reverse), Rotate, Interleave, Stamp,
 Overlay, Metadata, Images (to PDF) and Security (encrypt/decrypt); all call the same `core` operations as the CLI.
+
+The Theme box in the status bar switches between light and dark
+([AtlantaFX](https://github.com/mkpaz/atlantafx) Cupertino); "System" (the default) follows the desktop's light/dark setting where JavaFX can detect it.
 
 **Organize** is a thumbnail page editor: open a PDF (button or drop the file on the grid),
 then select, drag to reorder, rotate, duplicate or delete pages. Edits stay in memory with

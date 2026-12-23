@@ -1,0 +1,32 @@
+/* App-specific styles. Colours come from the AtlantaFX theme, so they follow light and dark. */
+.muted { -fx-text-fill: -color-fg-muted; }
+
+.page-grid { -fx-background-color: -color-bg-inset; }
+.page-scroll, .page-scroll > .viewport { -fx-background-color: -color-bg-inset; }
+
+.page-tile {
+    -fx-padding: 6;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-border-width: 2;
+    -fx-border-color: transparent;
+}
+.page-tile:selected {
+    -fx-border-color: -color-accent-emphasis;
+    -fx-background-color: -color-accent-subtle;
+}
+.page-tile .caption { -fx-font-size: 11px; }
+/* the page itself is paper: white in every theme */
+.page-tile .placeholder { -fx-background-color: white; -fx-border-color: #c8c8c8; }
+.page-tile .thumbnail { -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.35), 4, 0, 0, 1); }
+
+.insert-before {
+    -fx-border-color: transparent transparent transparent -color-warning-emphasis;
+    -fx-border-width: 0 0 0 4;
+    -fx-border-insets: 0 0 0 -5;
+}
+.insert-after {
+    -fx-border-color: transparent -color-warning-emphasis transparent transparent;
+    -fx-border-width: 0 4 0 0;
+    -fx-border-insets: 0 -5 0 0;
+}
